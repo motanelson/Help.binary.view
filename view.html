@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HELPSC Browser — Binary Context-Help Viewer</title>
+  <style>
+    :root {
+      --bg-app: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-subtle: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --green: #059669;
+      --green-soft: #d1fae5;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    .browser-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Browser Top Chrome */
+    .browser-toolbar {
+      height: 54px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-main);
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--bg-hover);
+      border-color: #94a3b8;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    /* Address / File Bar */
+    .address-bar {
+      flex: 1;
+      height: 34px;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .address-path {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sig-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .sig-idle {
+      background: #e2e8f0;
+      color: var(--text-muted);
+    }
+
+    .sig-valid {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .sig-error {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    /* View Mode Segmented Control */
+    .view-switcher {
+      display: inline-flex;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+
+    .view-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .view-btn.active {
+      background: #ffffff;
+      color: var(--accent);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Main Browser Viewport */
+    .viewport {
+      flex: 1;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .frame-container {
+      flex: 1;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      min-height: 0;
+    }
+
+    .frame-container.drag-over {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    /* Rendered Content Frame */
+    .browser-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #ffffff;
+      display: block;
+    }
+
+    /* Empty State inside Frame Container */
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      gap: 12px;
+    }
+
+    .empty-icon {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .empty-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin: 0;
+    }
+
+    .empty-desc {
+      max-width: 440px;
+      color: var(--text-subtle);
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    .error-banner {
+      display: none;
+      background: var(--red-soft);
+      color: var(--red);
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    /* Secondary Views (Tree & Source) */
+    .secondary-pane {
+      display: none;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      padding: 16px;
+      background: #ffffff;
+    }
+
+    .secondary-pane.active {
+      display: block;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .tree-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .tree-row:hover {
+      background: var(--bg-hover);
+    }
+
+    .tree-children {
+      margin-left: 18px;
+      padding-left: 10px;
+      border-left: 1px dashed var(--border-strong);
+    }
+
+    .ptr-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .ptr-root { background: var(--accent-soft); color: var(--accent); }
+    .ptr-left { background: var(--green-soft); color: var(--green); }
+    .ptr-right { background: var(--amber-soft); color: var(--amber); }
+
+    .source-pre {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-main);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Status Bar */
+    .statusbar {
+      height: 28px;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-subtle);
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="browser-shell">
+    <!-- Top Browser Toolbar -->
+    <header class="browser-toolbar">
+      <div class="brand">
+        <div class="brand-icon">H</div>
+        <span>HELPSC Browser</span>
+      </div>
+
+      <button id="openFileBtn" class="btn btn-primary" type="button">
+        📂 Open Binary File
+      </button>
+      <input id="fileInput" type="file" accept=".helpsc,.bin" hidden />
+
+      <div class="address-bar">
+        <div id="addressPath" class="address-path">
+          <span>helpsc://no-file-loaded</span>
+        </div>
+        <span id="sigPill" class="sig-pill sig-idle">NO FILE</span>
+      </div>
+
+      <div class="view-switcher" role="tablist" aria-label="Browser View Mode">
+        <button class="view-btn active" data-view="frame" type="button">Frame</button>
+        <button class="view-btn" data-view="tree" type="button">Binary Tree</button>
+        <button class="view-btn" data-view="source" type="button">HTML Source</button>
+      </div>
+    </header>
+
+    <!-- Main Browser Viewport -->
+    <main class="viewport">
+      <div id="errorBanner" class="error-banner"></div>
+
+      <div id="frameContainer" class="frame-container">
+        <!-- Empty / Initial State -->
+        <div id="emptyState" class="empty-state">
+          <div class="empty-icon">&lt;?&gt;</div>
+          <h1 class="empty-title">Open a HELPSC Binary Context-Help File</h1>
+          <p class="empty-desc">
+            Select a <code>.helpsc</code> binary file formatted with the <code>"HELPSC"</code> signature
+            and 32-bit integer version <code>1</code>, or drag and drop the file onto this window to display it inside the frame.
+          </p>
+          <button id="emptyOpenBtn" class="btn btn-primary" type="button">
+            📂 Open Binary File
+          </button>
+        </div>
+
+        <!-- Sandboxed Display Frame -->
+        <iframe
+          id="contentFrame"
+          class="browser-frame hidden"
+          title="Binary Context-Help Display Frame"
+          sandbox="allow-same-origin"
+        ></iframe>
+
+        <!-- Decoded Binary Tree View -->
+        <div id="treeView" class="secondary-pane"></div>
+
+        <!-- Reconstructed HTML Source View -->
+        <div id="sourceView" class="secondary-pane">
+          <pre id="sourcePre" class="source-pre"></pre>
+        </div>
+      </div>
+    </main>
+
+    <!-- Status Bar -->
+    <footer class="statusbar">
+      <span id="statusText">Ready — Waiting for a .helpsc binary file</span>
+      <span id="fileMetrics">0 nodes · 0 bytes</span>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const openFileBtn = document.getElementById("openFileBtn");
+      const emptyOpenBtn = document.getElementById("emptyOpenBtn");
+      const fileInput = document.getElementById("fileInput");
+      const addressPath = document.getElementById("addressPath");
+      const sigPill = document.getElementById("sigPill");
+      const errorBanner = document.getElementById("errorBanner");
+      const frameContainer = document.getElementById("frameContainer");
+      const emptyState = document.getElementById("emptyState");
+      const contentFrame = document.getElementById("contentFrame");
+      const treeView = document.getElementById("treeView");
+      const sourceView = document.getElementById("sourceView");
+      const sourcePre = document.getElementById("sourcePre");
+      const statusText = document.getElementById("statusText");
+      const fileMetrics = document.getElementById("fileMetrics");
+      const viewBtns = document.querySelectorAll(".view-btn");
+
+      let currentTree = null;
+      let currentHtml = "";
+      let activeView = "frame";
+
+      // ============================================================
+      // 1. Binary Deserializer ("HELPSC" + 32-bit int 1 + L/R Tree)
+      // ============================================================
+      function parseHelpscBinary(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        if (bytes.length < 10) {
+          throw new Error("File is too small to contain the 10-byte HELPSC header.");
+        }
+
+        const signature = String.fromCharCode(...bytes.slice(0, 6));
+        if (signature !== "HELPSC") {
+          throw new Error(`Invalid file signature "${signature}". Expected "HELPSC".`);
+        }
+
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const version = view.getInt32(6, true);
+        if (version !== 1) {
+          throw new Error(`Unsupported format version ${version}. Expected 32-bit integer 1.`);
+        }
+
+        let offset = 10;
+        const decoder = new TextDecoder("utf-8", { fatal: true });
+
+        function readUint8() {
+          if (offset + 1 > bytes.length) {
+            throw new Error("Unexpected end of binary file while reading node marker.");
+          }
+          return view.getUint8(offset++);
+        }
+
+        function readInt32LE() {
+          if (offset + 4 > bytes.length) {
+            throw new Error("Unexpected end of binary file while reading 32-bit length.");
+          }
+          const val = view.getInt32(offset, true);
+          offset += 4;
+          return val;
+        }
+
+        function readUtf8String() {
+          const len = readInt32LE();
+          if (len < 0 || offset + len > bytes.length) {
+            throw new Error(`Invalid UTF-8 string length (${len}) at byte offset ${offset - 4}.`);
+          }
+          const str = decoder.decode(bytes.slice(offset, offset + len));
+          offset += len;
+          return str;
+        }
+
+        let nodeCount = 0;
+        function readNode() {
+          const marker = readUint8();
+          if (marker === 0x00) return null;
+          if (marker !== 0x01) {
+            throw new Error(`Corrupted binary node marker (0x${marker.toString(16)}) at offset ${offset - 1}.`);
+          }
+
+          const rawTag = readUtf8String();
+          const tag = /^[a-zA-Z][a-zA-Z0-9-]*$/.test(rawTag) ? rawTag : "div";
+          const attrs = readUtf8String();
+          const content = readUtf8String();
+          const left = readNode();
+          const right = readNode();
+
+          nodeCount++;
+          return { tag, attrs, content, left, right };
+        }
+
+        const root = readNode();
+        if (!root || root.tag.toLowerCase() !== "html") {
+          throw new Error("Decoded binary tree must have <html> as its root node.");
+        }
+
+        return {
+          signature,
+          version,
+          root,
+          nodeCount,
+          byteLength: bytes.length
+        };
+      }
+
+      // ============================================================
+      // 2. Reconstruct HTML Document from Binary Tree
+      // ============================================================
+      function escapeHtmlText(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function treeToHtml(node, indent = 0) {
+        if (!node) return "";
+        const pad = "  ".repeat(indent);
+        const attrPart = node.attrs && node.attrs.trim() ? " " + node.attrs.trim() : "";
+        const openTag = `<${node.tag}${attrPart}>`;
+        const closeTag = `</${node.tag}>`;
+
+        let out = "";
+        if (!node.left) {
+          out += `${pad}${openTag}${escapeHtmlText(node.content || "")}${closeTag}\n`;
+        } else {
+          out += `${pad}${openTag}\n`;
+          if (node.content && node.content.trim()) {
+            out += `${pad}  ${escapeHtmlText(node.content.trim())}\n`;
+          }
+          out += treeToHtml(node.left, indent + 1);
+          out += `${pad}${closeTag}\n`;
+        }
+
+        if (node.right) {
+          out += treeToHtml(node.right, indent);
+        }
+        return out;
+      }
+
+      // ============================================================
+      // 3. Render Tree Outline & View Switching
+      // ============================================================
+      function renderTreeOutline(root) {
+        treeView.innerHTML = "";
+
+        function buildNodeEl(node, relation, parentEl) {
+          if (!node) return;
+          const row = document.createElement("div");
+          row.className = "tree-row";
+
+          const badge = document.createElement("span");
+          if (relation === "root") {
+            badge.className = "ptr-badge ptr-root";
+            badge.textContent = "ROOT";
+          } else if (relation === "left") {
+            badge.className = "ptr-badge ptr-left";
+            badge.textContent = "L";
+          } else {
+            badge.className = "ptr-badge ptr-right";
+            badge.textContent = "R";
+          }
+
+          const label = document.createElement("span");
+          label.style.fontWeight = "600";
+          label.textContent = `<${node.tag}>`;
+
+          const detail = document.createElement("span");
+          detail.style.color = "var(--text-subtle)";
+          detail.textContent = node.content ? node.content.trim().slice(0, 80) : (node.attrs || "");
+
+          row.appendChild(badge);
+          row.appendChild(label);
+          row.appendChild(detail);
+          parentEl.appendChild(row);
+
+          if (node.left) {
+            const nested = document.createElement("div");
+            nested.className = "tree-children";
+            buildNodeEl(node.left, "left", nested);
+            parentEl.appendChild(nested);
+          }
+          if (node.right) {
+            buildNodeEl(node.right, "right", parentEl);
+          }
+        }
+
+        buildNodeEl(root, "root", treeView);
+      }
+
+      function updateVisibleView() {
+        viewBtns.forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.view === activeView);
+        });
+
+        if (!currentTree) {
+          emptyState.classList.remove("hidden");
+          contentFrame.classList.add("hidden");
+          treeView.classList.remove("active");
+          sourceView.classList.remove("active");
+          return;
+        }
+
+        emptyState.classList.add("hidden");
+        contentFrame.classList.toggle("hidden", activeView !== "frame");
+        treeView.classList.toggle("active", activeView === "tree");
+        sourceView.classList.toggle("active", activeView === "source");
+      }
+
+      // ============================================================
+      // 4. File Loading Pipeline
+      // ============================================================
+      async function loadBinaryFile(file) {
+        if (!file) return;
+        errorBanner.style.display = "none";
+
+        try {
+          const buffer = await file.arrayBuffer();
+          const parsed = parseHelpscBinary(buffer);
+          const html = treeToHtml(parsed.root).trim();
+
+          currentTree = parsed.root;
+          currentHtml = html;
+
+          // Load reconstructed HTML inside the browser frame
+          contentFrame.srcdoc = currentHtml;
+          renderTreeOutline(currentTree);
+          sourcePre.textContent = currentHtml;
+
+          addressPath.textContent = `helpsc://${file.name}`;
+          sigPill.className = "sig-pill sig-valid";
+          sigPill.textContent = `${parsed.signature} · v${parsed.version}`;
+          statusText.textContent = `Displayed "${file.name}" inside frame`;
+          fileMetrics.textContent = `${parsed.nodeCount} nodes · ${parsed.byteLength} bytes`;
+
+          updateVisibleView();
+        } catch (err) {
+          currentTree = null;
+          currentHtml = "";
+          contentFrame.srcdoc = "";
+
+          addressPath.textContent = `helpsc://${file.name}`;
+          sigPill.className = "sig-pill sig-error";
+          sigPill.textContent = "INVALID";
+          errorBanner.textContent = `Unable to open "${file.name}": ${err.message}`;
+          errorBanner.style.display = "block";
+          statusText.textContent = "Failed to decode binary file";
+          fileMetrics.textContent = `0 nodes · ${file.size} bytes`;
+
+          updateVisibleView();
+        }
+      }
+
+      // Button Triggers
+      openFileBtn.addEventListener("click", () => fileInput.click());
+      emptyOpenBtn.addEventListener("click", () => fileInput.click());
+
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (file) loadBinaryFile(file);
+        fileInput.value = "";
+      });
+
+      // View Switcher
+      viewBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeView = btn.dataset.view;
+          updateVisibleView();
+        });
+      });
+
+      // Drag & Drop Support
+      frameContainer.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        frameContainer.classList.add("drag-over");
+      });
+
+      frameContainer.addEventListener("dragleave", () => {
+        frameContainer.classList.remove("drag-over");
+      });
+
+      frameContainer.addEventListener("drop", (e) => {
+        e.preventDefault();
+        frameContainer.classList.remove("drag-over");
+        const file = e.dataTransfer.files[0];
+        if (file) loadBinaryFile(file);
+      });
+    })();
+  </script>
+</body>
+</html>
